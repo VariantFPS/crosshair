@@ -6,13 +6,14 @@
   const C = window.Crosshair;
 
   const SIZE = {small: [1, 12], medium: [13, 24], big: [25, 60]};            // the wider side in game pixels, outlines included
-  const THICK = {thin: [1, 1], normal: [2, 3], thick: [4, 8]};
-  const DOT = {thin: [1, 2], normal: [2, 4], thick: [4, 6]};
+  // The game draws odd thicknesses half a pixel off the middle. They are only used when the player allows it (odd).
+  const THICK = {thin: [1, 2], normal: [3, 4], thick: [5, 8]};
+  const DOT = {thin: [1, 2], normal: [3, 4], thick: [5, 6]};
   const GAP = {closed: [0, 1], small: [2, 4], wide: [5, 12]};
   const CHANCE = {dot: .4, inner: .8, outer: .35, outline: .5, move: .4, fire: .4, uneven: .35};
   const SHAPE = ['b', 't', 'l', 'v', 'g', 'o', 'a'];
 
-  const base = {dot: 1, inner: 1, outer: 0, outline: 1, move: 0, fire: 0, uneven: 0, see: 0, custom: 0, ads: 0, sniper: 0,
+  const base = {dot: 1, inner: 1, outer: 0, outline: 1, move: 0, fire: 0, uneven: 0, see: 0, custom: 0, ads: 0, sniper: 0, odd: 0,
     size: ['small', 'medium'], thick: ['thin', 'normal'], gap: ['closed', 'small', 'wide'], colors: [0, 1, 2, 3, 4, 5, 6, 7], keep: []};
   const all = {size: Object.keys(SIZE), thick: Object.keys(THICK), gap: Object.keys(GAP)};
   const PRESETS = {
@@ -26,7 +27,7 @@
   function clean(o) {
     const r = JSON.parse(JSON.stringify(base)); if (!o || typeof o !== 'object') return r;
     for (const k of ['dot', 'inner', 'outer', 'outline', 'move', 'fire', 'uneven']) if ([0, 1, 2].includes(o[k])) r[k] = o[k];
-    for (const k of ['see', 'custom', 'ads', 'sniper']) if ([0, 1].includes(o[k])) r[k] = o[k];
+    for (const k of ['see', 'custom', 'ads', 'sniper', 'odd']) if ([0, 1].includes(o[k])) r[k] = o[k];
     for (const [k, from] of [['size', all.size], ['thick', all.thick], ['gap', all.gap], ['colors', base.colors], ['keep', ['color', 'dot', 'inner', 'outer', 'outline']]])
       if (Array.isArray(o[k])) { const v = from.filter(x => o[k].includes(x)); if (v.length || k === 'keep' || (k === 'colors' && r.custom)) r[k] = v; }
     return r;
@@ -39,6 +40,7 @@
 
   function maker(o, rnd) {
     const whole = (a, b) => a + Math.floor(rnd() * (b - a + 1)), one = l => l[Math.floor(rnd() * l.length)], from = (table, names) => whole(...table[one(names)]);
+    const wide = table => { const v = from(table, o.thick); return o.odd ? v : v + v % 2; };
     const yes = k => o[k] === 2 || (o[k] === 1 && rnd() < CHANCE[k]);
     const solid = low => o.see ? C.round3(whole(low * 20, 20) / 20) : 1;
     const color = () => { const i = whole(0, o.colors.length - 1 + (o.custom ? Math.max(1, Math.round(o.colors.length / 2)) : 0)); return i < o.colors.length ? [o.colors[i], null] : [8, hsv(rnd(), .35 + rnd() * .65, .85 + rnd() * .15) + 'FF']; };
@@ -54,7 +56,7 @@
       if ((o.move === 2 || o.fire === 2 || o.uneven === 2) && !on.inner && !on.outer && may(['inner', 'outer']).length) on[one(may(['inner', 'outer']))] = true;
       if (!on.dot && !on.inner && !on.outer && may(['dot', 'inner', 'outer']).length) on[one(may(['dot', 'inner', 'outer']))] = true;
 
-      if (on.dot) { s.d = 1; if (kept('dot')) { s.z = old.z; s.a = old.a; } else { s.z = from(DOT, o.thick); s.a = solid(.4); } }
+      if (on.dot) { s.d = 1; if (kept('dot')) { s.z = old.z; s.a = old.a; } else { s.z = wide(DOT); s.a = solid(.4); } }
 
       const shown = ['0', '1'].filter(n => on[lines[n]]), fresh = shown.filter(n => !kept(lines[n]));
       const some = (k, list) => { const l = yes(k) ? list.filter(() => rnd() < .7) : []; return l.length || !list.length ? l : o[k] === 2 ? [one(list)] : l; };
@@ -64,7 +66,7 @@
         if (kept(lines[n])) for (const k of SHAPE) s[n + k] = old[n + k];
         else {
           const most = n === '0' ? longest : Math.min(10, longest), long = () => 1 + Math.floor(rnd() ** 1.4 * most);
-          s[n + 'b'] = 1; s[n + 't'] = from(THICK, o.thick); s[n + 'l'] = long(); s[n + 'a'] = solid(.35);
+          s[n + 'b'] = 1; s[n + 't'] = wide(THICK); s[n + 'l'] = long(); s[n + 'a'] = solid(.35);
           if (uneven.includes(n)) { s[n + 'g'] = 1; do s[n + 'v'] = rnd() < .2 ? 0 : long(); while (s[n + 'v'] === s[n + 'l']); if (s[n + 'v'] && rnd() < .15) s[n + 'l'] = 0; }
           s[n + 'o'] = n === '1' && on.inner ? Math.min(40, end + whole(1, 6)) : from(GAP, o.gap);
         }
@@ -99,12 +101,20 @@
     return seen < all.size * .6;
   }
 
+  /** True when the left and right or the top and bottom don't mirror each other, pixel for pixel, on screen. */
+  function lopsided(s, move, fire) {
+    const l = C.paint({...s, f: 0}, move, fire), R = l.reduce((m, o) => Math.max(m, -o.x, -o.y, o.x + o.w, o.y + o.h), 1), N = 2 * R, g = new Int32Array(N * N), ids = [];
+    for (const o of l) { const key = o.hex + o.alpha; let id = ids.indexOf(key) + 1; if (!id) id = ids.push(key); for (let y = o.y + R; y < o.y + o.h + R; y++) for (let x = o.x + R; x < o.x + o.w + R; x++) g[y * N + x] = o.alpha >= 1 ? id : Math.imul(g[y * N + x], 31) + id + 7 | 0; }
+    for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) { const v = g[y * N + x]; if (v !== g[y * N + N - 1 - x] || v !== g[(N - 1 - y) * N + x] || v !== g[(N - 1 - y) * N + N - 1 - x]) return true; }
+    return false;
+  }
+
   /** Returns {state, exact}, or null when the rules allow no part at all. exact is false when no crosshair fits every rule. */
   function roll(rules, before, rnd = Math.random) {
     const o = rules, m = maker(o, rnd), old = before && before.P;
     const fit = (was, paint) => {
       let best = null, off = Infinity;
-      for (let i = 0; i < 300 && off; i++) { const s = m.style(was, paint || m.color()); if (!C.size(s)[0]) continue; let v = miss(s, o); if (v < 1 && s.h && covered(s)) v += .5; if (v < off) { best = s; off = v; } }
+      for (let i = 0; i < 300 && off; i++) { const s = m.style(was, paint || m.color()); if (!C.size(s)[0]) continue; let v = miss(s, o); if (v < 1 && s.h && covered(s)) v += .3; if (v < 1 && !o.odd && lopsided(s)) v += .5; if (v < off) { best = s; off = v; } }
       return best && {s: best, off};
     };
     const p = fit(old); if (!p) return null;
@@ -115,5 +125,5 @@
     return {state: st, exact};
   }
 
-  window.Randomizer = {roll, clean, miss, covered, base, PRESETS, SIZE, THICK, GAP};
+  window.Randomizer = {roll, clean, miss, covered, lopsided, base, PRESETS, SIZE, THICK, GAP};
 })();

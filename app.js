@@ -396,11 +396,15 @@
     if (parts[i][0] === 'fire') { const shots = Math.min(7, Math.floor(t / 190) + 1), up = shots / 7, over = t > 1330 ? 1 - (t - 1330) / 570 : 1, since = t - (shots - 1) * 190; return {now: 'fire', m: 0, f: up * over, x: 0, y: t < 1330 ? Math.round(5 * Math.exp(-since / 60)) : 0, since: t < 1330 ? since : 999, shot: shots}; }
     return {now: '', m: 0, f: 0, x: 0, y: 0};
   }
-  let moving = [], movingRaf = 0, paused = !!(saved && saved.paused);            // they play until someone presses Pause
-  function picture(s, w, h, zooms) {
-    const cv = el('canvas', {width: w, height: h}), r = reacts(s), most = Math.max(C.reach(s), r.move ? wide(s, 1, 0) : 0, r.fire ? wide(s, 0, 1) : 0);
-    const px = zooms.find(v => v * most < h / 2 - 4) || zooms[zooms.length - 1], u = h / 168, back = document.createElement('canvas'); back.width = w + 40; back.height = h + 20;
-    room(back.getContext('2d'), w + 40, h + 20, {...SCENES[view === 'library' ? 0 : scene][1], line: r.move ? '#0002' : '#0000', plain: true});
+  let pics = [], movingRaf = 0, paused = !!(saved && saved.paused);            // they play until someone presses Pause
+  /** A picture is drawn in exactly the pixels it takes up on the screen (sizePics), so that both sides stay equally wide. */
+  function picture(s) {
+    const cv = el('canvas'), r = reacts(s), most = Math.max(C.reach(s), r.move ? wide(s, 1, 0) : 0, r.fire ? wide(s, 0, 1) : 0), back = document.createElement('canvas'); let w = 0, h = 0, px = 1, u = 1;
+    const size = () => {
+      const b = cv.getBoundingClientRect(), d = devicePixelRatio || 1, nw = Math.round(b.width * d), nh = Math.round(b.height * d); if (!nw || !nh || (nw === w && nh === h)) return;
+      w = cv.width = nw; h = cv.height = nh; u = h / 168; px = Math.max(1, Math.min(Math.round(5 * u), Math.floor((h / 2 - 4 * u) / most))); back.width = w + 40; back.height = h + 20;
+      room(back.getContext('2d'), w + 40, h + 20, {...SCENES[view === 'library' ? 0 : scene][1], line: r.move ? '#0002' : '#0000', plain: true}); paint({x: 0, y: 0, m: 0, f: 0, now: ''});
+    };
     const tag = el('i', {className: 'tag'}), names = {'': r.move || r.fire ? 'Standing' : 'Static', move: 'Moving', fire: 'Shooting'};
     const paint = p => {
       const g = cv.getContext('2d'); g.drawImage(back, p.x - 20, p.y - 10);
@@ -409,22 +413,24 @@
       }
       if (p.now === 'move') {                                        // arrows that point where the player walks
         const dir = p.x - (cv.last || 0); if (dir) cv.dir = dir > 0 ? -1 : 1; cv.last = p.x; const d = cv.dir || 1; g.strokeStyle = '#fff'; g.lineWidth = 4 * u; g.lineCap = 'butt';
-        for (let i = 0; i < 3; i++) { const x = w / 2 + d * (w * .33 + i * 11 * u), y = h / 2; g.globalAlpha = .4 + .3 * i; g.beginPath(); g.moveTo(x - d * 5 * u, y - 9 * u); g.lineTo(x + d * 4 * u, y); g.lineTo(x - d * 5 * u, y + 9 * u); g.stroke(); } g.globalAlpha = 1;
+        for (let i = 0; i < 3; i++) { const x = 26 * u + d * (i - 1) * 11 * u, y = h - 18 * u; g.globalAlpha = .4 + .3 * i; g.beginPath(); g.moveTo(x - d * 5 * u, y - 9 * u); g.lineTo(x + d * 4 * u, y); g.lineTo(x - d * 5 * u, y + 9 * u); g.stroke(); } g.globalAlpha = 1;
       }
-      C.draw(g, s, w / 2, h / 2, px, p.m, p.f);
+      C.draw(g, s, Math.round(w / 2), Math.round(h / 2), px, p.m, p.f);
       if (tag.textContent !== names[p.now]) { tag.textContent = names[p.now]; tag.className = 'tag ' + p.now; }
     };
-    paint({x: 0, y: 0, m: 0, f: 0, now: ''}); if (r.move || r.fire) moving.push({cv, r, paint, from: performance.now()});
+    tag.textContent = names['']; pics.push({cv, r, paint, size, plays: r.move || r.fire, from: performance.now()});
     return [cv, tag];
   }
+  const sizePics = () => { pics = pics.filter(x => x.cv.isConnected); pics.forEach(x => x.size()); };
+  addEventListener('resize', sizePics);
   function playAll(t) {
-    moving = moving.filter(x => x.cv.isConnected);
+    const moving = pics.filter(x => x.plays && x.cv.isConnected);
     if (!moving.length || paused || !big.hidden || (view !== 'random' && view !== 'library')) { movingRaf = 0; return; }
     for (const x of moving) { const b = x.cv.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) x.paint(play(x.r, Math.max(0, t - x.from))); }
     movingRaf = requestAnimationFrame(playAll);
   }
-  const startPlaying = () => { $$('.pause').forEach(b => { b.textContent = paused ? 'Play pictures' : 'Pause pictures'; }); if (!movingRaf) movingRaf = requestAnimationFrame(playAll); };
-  $$('.pause').forEach(b => b.onclick = () => { paused = !paused; store.set({paused}); if (paused) moving.forEach(x => x.paint({x: 0, y: 0, m: 0, f: 0, now: ''})); startPlaying(); });
+  const startPlaying = () => { sizePics(); $$('.pause').forEach(b => { b.textContent = paused ? 'Play pictures' : 'Pause pictures'; }); if (!movingRaf) movingRaf = requestAnimationFrame(playAll); };
+  $$('.pause').forEach(b => b.onclick = () => { paused = !paused; store.set({paused}); if (paused) pics.forEach(x => x.paint({x: 0, y: 0, m: 0, f: 0, now: ''})); startPlaying(); });
 
   // ---- Randomizer ----
   let rules = Randomizer.clean(saved && saved.rules), more = false;
@@ -447,7 +453,7 @@
     const r = rolls[rolls.length - 1];
     $('#picks').replaceChildren(...r.list.map((s, i) => {
       const [w, h] = C.size(s.P), does = reacts(s.P);
-      const b = el('button', {type: 'button', className: 'pick' + (fresh && !still.matches ? ' fresh' : ''), onclick() { r.pick = i; drawChosen(); }}, ...picture(s.P, 240, 168, [5, 4, 3, 2]));
+      const b = el('button', {type: 'button', className: 'pick' + (fresh && !still.matches ? ' fresh' : ''), onclick() { r.pick = i; drawChosen(); }}, ...picture(s.P));
       b.setAttribute('aria-label', `Crosshair ${i + 1}, ${s.P.c === 8 ? '#' + C.color(s.P).hex : C.COLORS[s.P.c][0].toLowerCase()}, ${w} by ${h} pixels${does.move ? ', spreads when you move' : ''}${does.fire ? ', spreads when you shoot' : ''}`); b.style.animationDelay = i * 25 + 'ms'; return b;
     }));
     drawChosen();
@@ -460,9 +466,9 @@
     $('#bigaim').hidden = tabs.length < 2;
     $('#bigaim').replaceChildren(...tabs.map(([k, name]) => { const b = el('button', {type: 'button', textContent: name, onclick() { aim = k; drawChosen(); }}); b.setAttribute('aria-pressed', aim === k); return b; }));
     if (aim === 'S') {
-      const cv = el('canvas', {width: 600, height: 400}), g = cv.getContext('2d'); room(g, 600, 400, {...SCENES[scene][1], line: '#0000', plain: true}); target(g, 'S', 300, 200, 3, [0, 0], 600, 400, 186);
-      $('#bigpic').replaceChildren(cv); $('#bigsize').textContent = `Dot: ${C.round3(s.S.s * C.LOOK.sniperRadius * 2)} pixels wide`;
-    } else { const style = aim === 'A' ? C.adsStyle(s) : s.P, [w, h] = C.size(style); $('#bigpic').replaceChildren(...picture(style, 600, 400, [12, 10, 8, 6, 5, 4, 3])); $('#bigsize').textContent = `${w} × ${h} pixels`; }
+      const cv = el('canvas'), g = cv.getContext('2d'); $('#bigpic').replaceChildren(cv); fit(cv); const w = cv.width, h = cv.height;
+      room(g, w, h, {...SCENES[scene][1], line: '#0000', plain: true}); target(g, 'S', Math.round(w / 2), Math.round(h / 2), Math.max(1, Math.round(3 * h / 400)), [0, 0], w, h, h * .465); $('#bigsize').textContent = `Dot: ${C.round3(s.S.s * C.LOOK.sniperRadius * 2)} pixels wide`;
+    } else { const style = aim === 'A' ? C.adsStyle(s) : s.P, [w, h] = C.size(style); $('#bigpic').replaceChildren(...picture(style)); $('#bigsize').textContent = `${w} × ${h} pixels`; }
     $('#rcode').textContent = C.encode(s); startPlaying();
   }
   function drawRules() {
@@ -487,7 +493,7 @@
     const extra = el('details', {open: more, ontoggle() { more = extra.open; }}, el('summary', {textContent: 'More options'}),
       el('div', {className: 'cols'}, row('Keep from the one I picked', keep), several('thick', 'Thickness', {thin: 'Thin', normal: 'Normal', thick: 'Thick'}), several('gap', 'Gap in the middle', {closed: 'Closed', small: 'Small', wide: 'Wide'}),
         often('dot', 'Dot', how), often('inner', 'Inner lines', how), often('outer', 'Outer lines', how), often('outline', 'Black outline', how), often('uneven', 'Uneven lines', how),
-        either('see', 'See-through', 'Never', 'Sometimes'), either('ads', 'Aim Down Sights', 'Same crosshair', 'Its own'), either('sniper', 'Sniper dot', "Game's default", 'Random')),
+        either('odd', 'Off-center by a pixel', 'Never', 'Sometimes'), either('see', 'See-through', 'Never', 'Sometimes'), either('ads', 'Aim Down Sights', 'Same crosshair', 'Its own'), either('sniper', 'Sniper dot', "Game's default", 'Random')),
       el('button', {type: 'button', textContent: 'Reset my rules', onclick() { rules = Randomizer.clean(null); change(); }}));
     box.replaceChildren(el('h2', {textContent: 'Your rules'}), el('div', {className: 'cols'}, row('Parts', usePart), several('size', 'Size', {small: 'Small', medium: 'Medium', big: 'Big'}), often('move', 'When you move', spread), often('fire', 'When you shoot', spread), row('Colors', colors)), extra);
     if (focus >= 0) { const b = box.querySelectorAll('button, summary')[focus]; if (b) b.focus({preventScroll: true}); }
@@ -504,7 +510,7 @@
     const kinds = ['All', ...new Set(LIBRARY.map(x => x[0]))];
     $('#filter').replaceChildren(...kinds.map(k => { const b = el('button', {type: 'button', textContent: k, onclick() { kind = k; library(); }}); b.setAttribute('aria-pressed', k === kind); return b; }));
     $('#cards').replaceChildren(...LIBRARY.filter(x => kind === 'All' || x[0] === kind).map(([, name, code]) => {
-      const [cv, tag] = picture(C.decode(code).state.P, 288, 192, [6, 5, 4, 3, 2]); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name);
+      const [cv, tag] = picture(C.decode(code).state.P); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name);
       return el('article', {className: 'card'}, el('div', {className: 'shot'}, cv, tag), el('h3', {textContent: name}), el('div', {}, el('button', {type: 'button', textContent: 'Copy', onclick: () => copy(code, name)}), el('button', {type: 'button', textContent: 'Test', onclick: () => openBig(C.decode(code).state)}), el('button', {type: 'button', textContent: 'Open', onclick() { history.replaceState(null, '', '#create'); tab = 'P'; show('create'); add(name, code); scrollTo(0, 0); }})));
     })); startPlaying();
   }
