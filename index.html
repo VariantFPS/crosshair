@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variant's Crosshairs</title>
+<meta name="description" content="Make a VALORANT crosshair, see it before you use it, and copy the code into the game.">
+<meta property="og:title" content="Variant's Crosshairs">
+<meta property="og:description" content="Make a VALORANT crosshair, see it before you use it, and copy the code into the game.">
+<meta name="theme-color" content="#D6182A">
+<link rel="icon" href="logo.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#create"><img src="logo.jpg" alt="" width="44" height="44"><span>Variant's <b>Crosshairs</b></span></a>
+  <nav aria-label="Pages">
+    <button data-view="create">Create</button>
+    <button data-view="test">Test a code</button>
+    <button data-view="library">Crosshairs</button>
+  </nav>
+</header>
+
+<main>
+  <section class="stage" id="stage" aria-label="Preview">
+    <div class="screens">
+      <canvas id="strip" role="img" aria-label="Your crosshair at its real size: Primary, Aim Down Sights and Sniper Scope"></canvas>
+      <canvas id="zoom" role="img" aria-label="Your crosshair zoomed in"></canvas>
+    </div>
+    <div class="under">
+      <div class="seg" id="sim" role="group" aria-label="Preview movement">
+        <button data-sim="stand">Standing</button><button data-sim="move">Moving</button><button data-sim="shoot">Shooting</button>
+      </div>
+      <div class="seg" id="aim" role="group" aria-label="Which crosshair">
+        <button data-aim="P">Primary</button><button data-aim="A">Aim Down Sights</button><button data-aim="S">Sniper Scope</button>
+      </div>
+      <div class="seg" id="scenes" role="group" aria-label="Background"></div>
+      <p class="hint" id="stagehint"></p>
+    </div>
+    <div class="sizebar"><p id="dims"></p><button id="bigopen">See it full screen</button></div>
+    <div class="codebar">
+      <code id="code"></code>
+      <button class="main" id="copy">Copy code</button>
+      <button id="link">Copy link</button>
+    </div>
+  </section>
+
+  <section id="page-create" class="view">
+    <div class="profile">
+      <label for="profiles">Crosshair Profile</label>
+      <select id="profiles"></select>
+      <div class="tools">
+        <button data-do="import">Import code</button>
+        <button data-do="copy">Duplicate</button>
+        <button data-do="rename">Rename</button>
+        <button data-do="reset">Reset</button>
+        <button data-do="delete">Delete</button>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Crosshair settings">
+      <button role="tab" data-tab="G">General</button>
+      <button role="tab" data-tab="P">Primary</button>
+      <button role="tab" data-tab="A">Aim Down Sights</button>
+      <button role="tab" data-tab="S">Sniper Scope</button>
+    </div>
+    <div id="panel" role="tabpanel"></div>
+  </section>
+
+  <section id="page-test" class="view">
+    <h1>Test a code</h1>
+    <p class="lead">Paste a crosshair code from a video, a friend or the game. You'll see exactly what it sets.</p>
+    <div class="paste">
+      <textarea id="incode" rows="2" spellcheck="false" autocomplete="off" aria-label="Crosshair code" placeholder="0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0"></textarea>
+      <button class="main" id="tocreator">Open in Create</button>
+    </div>
+    <div id="verdict" role="status"></div>
+
+    <h2>Compare it with a video</h2>
+    <p>Pause the video in full screen at its best quality, take a screenshot, then press <kbd>Ctrl</kbd>+<kbd>V</kbd> here. The picture stays on your device.</p>
+    <div class="check">
+      <div class="checktools">
+        <label class="file">Choose a screenshot<input type="file" id="shot" accept="image/*"></label>
+        <label>The player's game resolution
+          <select id="res"><option value="1080">1080p (most common)</option><option value="1440">1440p</option><option value="2160">4K</option><option value="1024">1280 × 1024</option><option value="960">1280 × 960</option><option value="720">720p</option></select></label>
+        <label>Size <output id="sizeout">100%</output><input type="range" id="size" min="50" max="200" value="100"></label>
+        <div class="nudge" role="group" aria-label="Move the middle">
+          <button data-n="-1,0" aria-label="Left">←</button><button data-n="0,-1" aria-label="Up">↑</button><button data-n="0,1" aria-label="Down">↓</button><button data-n="1,0" aria-label="Right">→</button>
+        </div>
+      </div>
+      <div class="pics" id="pics">
+        <figure class="wide"><canvas id="full"></canvas><figcaption>Your screenshot. Click the middle of the crosshair if the red box is off.</figcaption></figure>
+        <figure><canvas id="fromvideo" width="480" height="480"></canvas><figcaption>From the video</figcaption></figure>
+        <figure><canvas id="fromcode" width="480" height="480"></canvas><figcaption>From the code</figcaption></figure>
+        <figure><canvas id="both" width="480" height="480"></canvas><figcaption>Code on top <input type="range" id="mix" min="0" max="100" value="50" aria-label="How strong the code's crosshair is"></figcaption></figure>
+      </div>
+      <p class="empty" id="noshot">No screenshot yet. Paste one, drop it here or choose a file.</p>
+    </div>
+
+    <h2>What the code sets</h2>
+    <div id="table"></div>
+  </section>
+
+  <section id="page-library" class="view">
+    <h1>Crosshairs</h1>
+    <p class="lead">Copy one as it is, or open it in Create and change it.</p>
+    <div class="seg" id="filter" role="group" aria-label="Kind"></div>
+    <div id="cards"></div>
+    <p class="hint">Pro codes as published by <a href="https://prosettings.net/blog/best-valorant-crosshair/" rel="noopener">ProSettings.net</a>. Players change their crosshair often, so theirs may be different now.</p>
+  </section>
+</main>
+
+<footer>
+  <p><b>In VALORANT:</b> Settings &gt; Crosshair &gt; Import Profile Code, then paste the code.</p>
+  <p>Fan-made. Not made or endorsed by Riot Games. VALORANT is a trademark of Riot Games, Inc.</p>
+</footer>
+
+<div id="big" role="dialog" aria-modal="true" aria-label="Your crosshair at its real size" hidden>
+  <canvas id="bigview"></canvas>
+  <div class="bar">
+    <div><span>Enemy distance</span><div class="seg" id="far" role="group" aria-label="Enemy distance"></div></div>
+    <div><span>Background</span><div class="seg" id="bigscenes" role="group" aria-label="Background"></div></div>
+    <label><span>Your game resolution</span><select id="gameres"></select></label>
+    <button class="main" id="bigclose">Close</button>
+    <p id="bignote"></p>
+  </div>
+</div>
+<dialog id="ask"><form method="dialog"><h2></h2><p></p><textarea rows="3" spellcheck="false"></textarea><input type="text" maxlength="40"><p class="err" role="alert"></p><div class="row"><button value="no" formnovalidate>Cancel</button><button value="yes" class="main"></button></div></form></dialog>
+<div id="toast" role="status"></div>
+<script src="core.js"></script>
+<script src="library.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
