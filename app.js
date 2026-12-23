@@ -429,7 +429,7 @@
     for (const x of moving) { const b = x.cv.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) x.paint(play(x.r, Math.max(0, t - x.from))); }
     movingRaf = requestAnimationFrame(playAll);
   }
-  const startPlaying = () => { sizePics(); $$('.pause').forEach(b => { b.textContent = paused ? 'Play pictures' : 'Pause pictures'; }); if (!movingRaf) movingRaf = requestAnimationFrame(playAll); };
+  const startPlaying = () => { document.documentElement.dataset.paused = paused ? '1' : ''; sizePics(); $$('.pause').forEach(b => { b.textContent = paused ? 'Play pictures' : 'Pause pictures'; }); if (!movingRaf) movingRaf = requestAnimationFrame(playAll); };
   $$('.pause').forEach(b => b.onclick = () => { paused = !paused; store.set({paused}); if (paused) pics.forEach(x => x.paint({x: 0, y: 0, m: 0, f: 0, now: ''})); startPlaying(); });
 
   // ---- Randomizer ----
