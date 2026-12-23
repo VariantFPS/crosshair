@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Variant's Crosshairs</title>
-<meta name="description" content="Make a VALORANT crosshair, see it before you use it, and copy the code into the game.">
+<meta name="description" content="Build a VALORANT crosshair or roll a random one, see its real size and copy the code into the game.">
 <meta property="og:title" content="Variant's Crosshairs">
-<meta property="og:description" content="Make a VALORANT crosshair, see it before you use it, and copy the code into the game.">
+<meta property="og:description" content="Build a VALORANT crosshair or roll a random one, see its real size and copy the code into the game.">
 <meta property="og:url" content="https://variantfps.github.io/crosshair/">
-<meta property="og:image" content="https://variantfps.github.io/crosshair/preview.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image" content="https://variantfps.github.io/crosshair/card.jpg">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="560">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#D6182A">
 <link rel="icon" href="logo.jpg">
@@ -21,6 +21,7 @@
   <a class="brand" href="#create"><img src="logo.jpg" alt="" width="44" height="44"><span>Variant's <b>Crosshairs</b></span></a>
   <nav aria-label="Pages">
     <button data-view="create">Create</button>
+    <button data-view="random">Random</button>
     <button data-view="test">Test a code</button>
     <button data-view="library">Crosshairs</button>
   </nav>
@@ -39,10 +40,10 @@
       <div class="seg" id="aim" role="group" aria-label="Which crosshair">
         <button data-aim="P">Primary</button><button data-aim="A">Aim Down Sights</button><button data-aim="S">Sniper Scope</button>
       </div>
-      <div class="seg" id="scenes" role="group" aria-label="Background"></div>
+      <p id="dims"></p>
+      <div class="right"><button id="scenes"></button><button id="bigopen">Test crosshair</button></div>
       <p class="hint" id="stagehint"></p>
     </div>
-    <div class="sizebar"><p id="dims"></p><button id="bigopen">See it full screen</button></div>
     <div class="codebar">
       <code id="code"></code>
       <button class="main" id="copy">Copy code</button>
@@ -69,6 +70,25 @@
       <button role="tab" data-tab="S">Sniper Scope</button>
     </div>
     <div id="panel" role="tabpanel"></div>
+  </section>
+
+  <section id="page-random" class="view">
+    <div class="head">
+      <div><h1>Randomizer</h1><p class="lead">Roll, pick one you like, copy the code.</p></div>
+      <div class="rollbar"><button id="rollback">Go back</button><button class="main" id="roll"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm2.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>New crosshairs</button></div>
+    </div>
+    <p id="rollnote" role="status"></p>
+    <div class="lab">
+      <div class="chosen">
+        <div id="bigpic" class="shot"></div>
+        <div class="seg" id="bigaim" role="group" aria-label="Which crosshair"></div>
+        <div class="line"><p id="bigsize"></p><button id="rollsave">Edit</button></div>
+        <code id="rcode"></code>
+        <div class="line"><button class="main" id="rcopy">Copy code</button><button id="bigopen2">Test crosshair</button></div>
+      </div>
+      <div><div id="picks" role="group" aria-label="Pick a crosshair"></div><button class="pause"></button></div>
+    </div>
+    <div id="rules"></div>
   </section>
 
   <section id="page-test" class="view">
@@ -108,7 +128,7 @@
   <section id="page-library" class="view">
     <h1>Crosshairs</h1>
     <p class="lead">Copy one as it is, or open it in Create and change it.</p>
-    <div class="seg" id="filter" role="group" aria-label="Kind"></div>
+    <div class="line"><div class="seg" id="filter" role="group" aria-label="Kind"></div><button class="pause"></button></div>
     <div id="cards"></div>
     <p class="hint">Pro codes as published by <a href="https://prosettings.net/blog/best-valorant-crosshair/" rel="noopener">ProSettings.net</a>. Players change their crosshair often, so theirs may be different now.</p>
   </section>
@@ -119,12 +139,15 @@
   <p>Fan-made. Not made or endorsed by Riot Games. VALORANT is a trademark of Riot Games, Inc.</p>
 </footer>
 
-<div id="big" role="dialog" aria-modal="true" aria-label="Your crosshair at its real size" hidden>
-  <canvas id="bigview"></canvas>
+<div id="big" role="dialog" aria-modal="true" aria-label="Test crosshair" hidden>
+  <canvas id="bigview" tabindex="-1"></canvas>
+  <p id="bigstate" role="status"></p>
   <div class="bar">
-    <div><span>Enemy distance</span><div class="seg" id="far" role="group" aria-label="Enemy distance"></div></div>
-    <div><span>Background</span><div class="seg" id="bigscenes" role="group" aria-label="Background"></div></div>
-    <label><span>Your game resolution</span><select id="gameres"></select></label>
+    <div class="seg" id="biggun" role="group" aria-label="Which crosshair"><button data-gun="P">Primary</button><button data-gun="A">Aim Down Sights</button><button data-gun="S">Sniper</button></div>
+    <div class="seg" role="group" aria-label="Do it for me"><button id="trymove">Move</button><button id="tryfire">Shoot</button></div>
+    <label><span>Distance</span><select id="far"></select></label>
+    <label><span>Background</span><select id="bigscenes"></select></label>
+    <label><span>Game resolution</span><select id="gameres"></select></label>
     <button class="main" id="bigclose">Close</button>
     <p id="bignote"></p>
   </div>
@@ -133,6 +156,7 @@
 <div id="toast" role="status"></div>
 <script src="core.js"></script>
 <script src="library.js"></script>
+<script src="random.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -18,8 +18,11 @@
   let mine = C.decode(profiles[at].code).state, tested = null, notes = [];
   let view = 'create', tab = 'P', aim = 'P', sim = 'stand', scene = 0, refreshers = [];
 
-  const shown = () => view === 'test' ? tested || C.defaults() : mine;
-  const which = () => view === 'test' ? aim : tab === 'G' ? 'P' : tab;
+  let trying = null;                                                // a crosshair from the list that is open in the test
+  let rolls = [];                                                   // rolls: [{list, pick}], the last one is open
+  const rolled = () => { const r = rolls[rolls.length - 1]; return r && r.list[r.pick]; };
+  const shown = () => trying ? trying : view === 'test' ? tested || C.defaults() : view === 'random' ? rolled() || C.defaults() : mine;
+  const which = () => view === 'test' || view === 'random' ? aim : tab === 'G' ? 'P' : tab;
   const save = () => { profiles[at].code = C.encode(mine); store.set({profiles, at}); };
 
   // ---- Backgrounds, drawn here. No game pictures are used. ----
@@ -60,20 +63,27 @@
   }
   function motion(t) {
     if (sim === 'stand') return [0, 0];
-    if (still.matches) return sim === 'move' ? [1, 0] : [0, .8];
     if (sim === 'move') return [C.clamp(1.6 * Math.sin(t / 700), 0, 1), 0];
     const p = t % 2600; return [0, p < 1500 ? p / 1500 : Math.max(0, 1 - (p - 1500) / 500)];
+  }
+  function scope(g, cx, cy, px, w, h, r) {
+    g.fillStyle = '#050506'; g.beginPath(); g.rect(0, 0, w, h); g.arc(cx, cy, r, 0, Math.PI * 2, true); g.fill();
+    g.fillRect(cx - r, cy - px / 2, r * .82, px); g.fillRect(cx + r * .18, cy - px / 2, r * .82, px); g.fillRect(cx - px / 2, cy + r * .18, px, r * .82);
+  }
+  /** A bullet line from the gun, with a flash. q runs from 0 to 1 while the bullet flies. */
+  function bullet(g, from, to, q, u, n) {
+    const at = k => [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k], a = at(Math.max(0, q * 1.5 - .55)), b = at(Math.min(1, q * 1.5));
+    for (const [thick, color] of [[7, 'rgba(255,150,40,.45)'], [3, '#fff3b0']]) { g.strokeStyle = color; g.lineWidth = thick * u; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+    if (q < .5) { g.fillStyle = 'rgba(255,190,80,.85)'; g.beginPath(); for (let i = 0; i < 12; i++) { const d = (i % 2 ? 9 : 25) * u, c = i * Math.PI / 6 + n; g.lineTo(from[0] + d * Math.cos(c), from[1] - 10 * u + d * Math.sin(c)); } g.fill(); }
   }
   const target = (g, k, cx, cy, px, m, w, h, r) => {
     const s = shown();
     if (k === 'S') {
-      g.fillStyle = '#050506'; g.beginPath(); g.rect(0, 0, w, h); g.arc(cx, cy, r, 0, Math.PI * 2, true); g.fill();
-      g.fillRect(cx - r, cy - px / 2, r * .82, px); g.fillRect(cx + r * .18, cy - px / 2, r * .82, px); g.fillRect(cx - px / 2, cy + r * .18, px, r * .82);
-      C.drawSniper(g, C.sniper(s), cx, cy, px);
+      scope(g, cx, cy, px, w, h, r); C.drawSniper(g, C.sniper(s), cx, cy, px);
     } else C.draw(g, k === 'A' ? C.adsStyle(s) : s.P, cx, cy, px, m[0], m[1]);
   };
   function frame(t) {
-    if (view === 'library') return;
+    if ($('#stage').hidden) return;
     const resized = fit(strip); fit(zoom); if (resized || !bg.length) backgrounds();
     const m = motion(t || 0), g = strip.getContext('2d');
     bg.forEach((b, i) => {
@@ -96,45 +106,122 @@
     z.font = `700 ${12 * d}px Barlow, sans-serif`; z.fillStyle = '#000b'; z.fillRect(0, H - 20 * d, 42 * d, 20 * d); z.fillStyle = '#fff'; z.fillText(`${px}×`, 8 * d, H - 6 * d);
   }
 
-  // ---- Real size, full screen ----
+  // ---- Test crosshair: look at it at its real size, move and shoot ----
   // One game pixel is one screen pixel when the game runs at the screen's own resolution. A lower one is stretched to fill the screen,
   // which stretches the crosshair but not the enemies. Enemy size: 70.5 degrees of vertical view, a person of about 1.8 m.
   const RES = [['Same as my screen'], ['2560 × 1440', 2560, 1440], ['1920 × 1080', 1920, 1080], ['1440 × 1080 stretched', 1440, 1080], ['1280 × 1024 stretched', 1280, 1024], ['1280 × 960 stretched', 1280, 960], ['1024 × 768 stretched', 1024, 768]];
-  const FAR = [10, 20, 30, 50], big = $('#big'); let far = 20, res = C.clamp((saved && saved.res) | 0, 0, RES.length - 1), back = null;
+  const FAR = [10, 20, 30, 50], big = $('#big'), view3 = $('#bigview'), layer = document.createElement('canvas'), GROUND = 1.65, RUN = 5.4;
+  let far = 20, res = C.clamp((saved && saved.res) | 0, 0, RES.length - 1), back = null, gun = 'P', me = null, tryRaf = 0; const keys = new Set(); layer.width = layer.height = 600;
+  const start = () => ({t: 0, last: 0, x: 0, v: 0, cam: [0, 0], mouse: null, off: [0, 0], m: 0, f: 0, n: 0, next: 0, shotAt: -1e9, to: [0, 0], down: false, ads: false, move: false, fire: false, holes: [], men: [0, -.55, .6].map(at => ({at, x: null, hit: null}))});
+  const aiming = () => gun === 'P' && me.ads ? 'A' : gun, firing = () => me.down || me.fire;
+  function measure() {
+    const W = view3.width, H = view3.height, d = devicePixelRatio || 1, whole = !!document.fullscreenElement, SW = whole ? W : screen.width * d, SH = whole ? H : screen.height * d, [, gw, gh] = RES[res];
+    return {W, H, d, sx: gw ? SW / gw : 1, sy: gh ? SH / gh : 1, K: .7071 * SH, z: {P: 1, A: 1.25, S: 2.5}[aiming()], wall: far + 9, half: Math.min(9, W * .4 * far / (.7071 * SH))};
+  }
+  function shoot(q) {
+    const near = .0012 + me.m * .035 + me.f * .009, rnd = () => (Math.random() + Math.random() - 1) * near * q.K, at = [rnd(), rnd() - me.f * me.f * .022 * q.K];
+    me.n++; me.shotAt = me.t; me.next = me.t + (gun === 'S' ? 1200 : 103); me.to = at;
+    const p = [me.cam[0] + at[0] / q.z, me.cam[1] + at[1] / q.z];
+    for (const b of me.men) {
+      const x = p[0] * far / q.K - (b.x - me.x), y = p[1] * far / q.K;
+      if (b.hit == null && (Math.hypot(x, y) < .13 || (Math.abs(x) < .24 && y > .14 && y < GROUND))) { b.hit = me.t; me.f = Math.min(1, me.f + 1 / 7); return; }
+    }
+    const y = p[1] * q.wall / q.K; if (y < GROUND) { me.holes.push([me.x + p[0] * q.wall / q.K, y]); if (me.holes.length > 40) me.holes.shift(); }
+    me.f = Math.min(1, me.f + 1 / 7);
+  }
+  function step(ms, q) {
+    const s = ms / 1000; me.t += ms;
+    const dir = (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0) || (me.move ? (Math.floor(me.t / 900) % 2 ? 1 : -1) : 0);
+    me.v += C.clamp(dir * RUN - me.v, -40 * s, 40 * s); me.x += me.v * s; me.m = Math.min(1, Math.abs(me.v) / RUN);
+    if (me.mouse) { const e = Math.exp(-6 * s); me.off = me.off.map(v => v * e); me.cam = me.mouse.map((v, i) => v - me.off[i]); }
+    if (firing() && me.t >= me.next) shoot(q);
+    if (me.t - me.shotAt > 130) me.f = Math.max(0, me.f - s / .45);
+    for (const b of me.men) {
+      if (b.x == null) b.x = b.at * q.half;
+      else if (b.hit != null && me.t - b.hit > 1100 && !b.up) { b.x = me.x + (Math.random() * 2 - 1) * q.half; b.up = true; }
+      if (b.hit != null && me.t - b.hit > 1350) { b.up = false; b.hit = null; }
+      if (Math.abs(b.x - me.x) > q.half * 1.6 + 1) b.x -= Math.sign(b.x - me.x) * (q.half * 3 + 1);      // you walked past it: it comes in from the other side
+    }
+  }
+  function drawTest(q) {
+    const g = view3.getContext('2d'), {W, H, K, z, wall} = q, cx = Math.round(W / 2), cy = Math.round(H / 2), c = SCENES[scene][1], s = shown(), k = aiming();
+    const kick = me.shotAt > 0 ? .004 * K * Math.exp(-(me.t - me.shotAt) / 55) : 0;
+    const X = (x, far) => cx + ((x - me.x) / far * K - me.cam[0]) * z, Y = (y, far) => cy + (y / far * K - me.cam[1]) * z + kick;
+    const foot = Y(GROUND, wall), top = c.sky ? Y(-4, wall) : -1;
+    g.fillStyle = grad(g, foot - .5 * K * z, foot, c.wall[0], c.wall[1]); g.fillRect(0, 0, W, Math.max(0, foot));
+    if (c.sky && top > 0) { g.fillStyle = grad(g, 0, top, c.sky[0], c.sky[1]); g.fillRect(0, 0, W, top); }
+    g.fillStyle = grad(g, foot, foot + .5 * K * z, c.floor[0], c.floor[1]); g.fillRect(0, foot, W, Math.max(0, H - foot));
+    const reach = (W / 2 / z + Math.abs(me.cam[0])) / K, d = q.d; g.fillStyle = c.line; g.strokeStyle = c.line; g.lineWidth = d;
+    for (let i = Math.floor((me.x - reach * wall) / 4); i <= (me.x + reach * wall) / 4; i++) g.fillRect(Math.round(X(i * 4, wall)), Math.max(0, top), 2 * d, foot - Math.max(0, top));
+    g.globalAlpha = .8; g.beginPath(); for (let i = Math.floor((me.x - reach * wall) / 4); i <= (me.x + reach * wall) / 4; i++) { g.moveTo(X(i * 4, wall), foot); g.lineTo(X(i * 4, 1), Y(GROUND, 1)); } g.stroke(); g.globalAlpha = 1;
+    g.fillRect(0, foot, W, 2 * d);
+    for (const [x, y] of me.holes) { g.fillStyle = '#0009'; g.beginPath(); g.arc(X(x, wall), Y(y, wall), Math.max(1.5 * d, .05 * K / wall * z), 0, 7); g.fill(); }
+    const deep = far + 4, span = reach * deep; for (let i = Math.floor((me.x - span - 3) / 13); i <= (me.x + span) / 13; i++) {        // crates behind the enemies
+      const l = X(i * 13 + 4, deep), r = X(i * 13 + 5.8, deep), t = Y(.35, deep), b = Y(GROUND, deep), side = (r - l) * .18; g.fillStyle = c.box[0]; g.fillRect(l, t, r - l, b - t); g.fillStyle = c.box[1]; g.fillRect(r, t, side, b - t); g.strokeStyle = c.box[1]; g.strokeRect(l + 4 * d, t + 4 * d, r - l - 8 * d, b - t - 8 * d);
+    }
+    const u = K / far * z;
+    for (const b of me.men) {
+      const ago = b.hit == null ? 1e9 : me.t - b.hit, stand = b.hit == null ? 1 : b.up ? Math.min(1, (ago - 1100) / 250) : Math.max(0, 1 - Math.max(0, ago - 60) / 200); if (stand <= 0) continue;
+      g.save(); g.translate(X(b.x, far), Y(GROUND, far)); g.scale(u, u * stand); g.fillStyle = ago < 130 ? '#d6182a' : c.body; g.beginPath(); g.arc(0, -GROUND, .12, 0, 7); g.fill();
+      for (const [x, y, w, h] of [[-.23, .15, .46, .65], [-.2, .8, .17, .85], [.03, .8, .17, .85]]) g.fillRect(x, y - GROUND, w, h); g.restore();
+    }
+    const since = me.t - me.shotAt; if (since < 100) bullet(g, k === 'S' ? [cx, H * 1.02] : [W * .72, H * 1.02], [cx + me.to[0], cy + me.to[1]], since / 100, H / 560, me.n);
+    if (k === 'S') scope(g, cx, cy, 2 * d, W, H, Math.min(W, H) * .44);
+    const o = layer.getContext('2d'), R = 300; o.clearRect(0, 0, 2 * R, 2 * R);
+    if (k === 'S') C.drawSniper(o, C.sniper(s), R, R, 1); else C.draw(o, k === 'A' ? C.adsStyle(s) : s.P, R, R, 1, me.m, me.f);
+    g.imageSmoothingEnabled = q.sx !== 1 || q.sy !== 1; g.drawImage(layer, cx - R * q.sx, cy - R * q.sy, 2 * R * q.sx, 2 * R * q.sy);
+  }
+  function tell() {
+    const k = aiming(), moves = Math.abs(me.v) > .4, fires = me.t - me.shotAt < 300, does = k === 'S' ? {} : reacts(k === 'A' ? C.adsStyle(shown()) : shown().P);
+    const now = moves && fires ? 'Moving and shooting' : moves ? 'Moving' : fires ? 'Shooting' : 'Standing', spreads = (moves && does.move) || (fires && does.fire);
+    const text = now === 'Standing' ? now : `${now}: ${spreads ? 'the lines spread' : 'this crosshair stays still'}`, e = $('#bigstate');
+    if (e.textContent !== text) { e.textContent = text; e.className = fires ? 'fire' : moves ? 'move' : ''; }
+  }
+  function tryLoop(t) {
+    if (big.hidden) { tryRaf = 0; return; }
+    fit(view3); const q = measure(), ms = me.last ? C.clamp(t - me.last, 0, 50) : 0; me.last = t; step(ms, q); drawTest(q); tell(); tryRaf = requestAnimationFrame(tryLoop);
+  }
   function drawBig() {
     if (big.hidden) return;
-    const cv = $('#bigview'); fit(cv);
-    const g = cv.getContext('2d'), W = cv.width, H = cv.height, d = devicePixelRatio || 1, whole = !!document.fullscreenElement;
-    const SW = whole ? W : screen.width * d, SH = whole ? H : screen.height * d, [, gw, gh] = RES[res], sx = gw ? SW / gw : 1, sy = gh ? SH / gh : 1;
-    const k = which(), s = shown(), cx = Math.round(W / 2), cy = Math.round(H / 2), m = .7071 * SH / far * (k === 'S' ? 2.5 : 1), c = SCENES[scene][1];
-    room(g, W, H, {...c, y: .52, plain: true, line: '#0000'});
-    g.fillStyle = c.body; g.beginPath(); g.arc(cx, cy, .12 * m, 0, 7); g.fill();
-    for (const [x, y, w, h] of [[-.23, .15, .46, .65], [-.2, .8, .17, .85], [.03, .8, .17, .85]]) g.fillRect(cx + x * m, cy + y * m, w * m, h * m);
-    const R = 220, o = document.createElement('canvas'); o.width = o.height = 2 * R; const og = o.getContext('2d');
-    if (k === 'S') C.drawSniper(og, C.sniper(s), R, R, 1); else C.draw(og, k === 'A' ? C.adsStyle(s) : s.P, R, R, 1);
-    g.imageSmoothingEnabled = sx !== 1 || sy !== 1; g.drawImage(o, cx - R * sx, cy - R * sy, 2 * R * sx, 2 * R * sy);
-    $$('#far button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.far === far)); $$('#bigscenes button').forEach((b, i) => b.setAttribute('aria-pressed', i === scene));
-    $('#bignote').textContent = `The crosshair is the size you see in the game, if this is the screen you play on. The enemy's size is close, not exact${k === 'S' ? ' (Operator, 2.5× zoom)' : ''}.`;
+    $$('#biggun button').forEach(b => b.setAttribute('aria-pressed', b.dataset.gun === gun)); $('#trymove').setAttribute('aria-pressed', me.move); $('#tryfire').setAttribute('aria-pressed', me.fire);
+    $('#far').value = far; $('#bigscenes').value = scene;
+    $('#bignote').replaceChildren(el('b', {textContent: matchMedia('(pointer: coarse)').matches ? 'Drag to aim. Press Move or Shoot. ' : 'Mouse: aim. A and D: move. Click: shoot. Right click: aim down sights. '}), "The crosshair has its real size if this is the screen you play on. Enemy size and spread are close, not exact.");
+    if (!tryRaf) tryRaf = requestAnimationFrame(tryLoop);
   }
-  async function openBig() {
-    back = document.activeElement; big.hidden = false; $$('body > header, body > main, body > footer').forEach(x => x.inert = true); $('#bigclose').focus(); drawBig();
+  async function openBig(state) {
+    trying = state || null; me = start(); gun = trying || view === 'library' ? 'P' : which(); keys.clear();
+    back = document.activeElement; big.hidden = false; document.documentElement.style.overflow = 'hidden'; $$('body > header, body > main, body > footer').forEach(x => x.inert = true); view3.focus(); drawBig();
     try { await big.requestFullscreen(); } catch { /* not allowed here: it fills the window instead */ }
-    drawBig();
   }
   function closeBig() {
-    if (big.hidden) return; big.hidden = true; $$('body > header, body > main, body > footer').forEach(x => x.inert = false);
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (back) back.focus(); bg = []; update();
+    if (big.hidden) return; big.hidden = true; document.documentElement.style.overflow = ''; trying = null; keys.clear(); $$('body > header, body > main, body > footer').forEach(x => x.inert = false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (back) back.focus(); bg = [];
+    if (view === 'random') drawPicks(); else if (view === 'library') startPlaying(); else update();
   }
-  $('#far').append(...FAR.map(f => { const b = el('button', {type: 'button', textContent: f + ' m', onclick() { far = f; drawBig(); }}); b.dataset.far = f; return b; }));
-  $('#bigscenes').append(...SCENES.map(([name], i) => el('button', {type: 'button', textContent: name, onclick() { scene = i; drawBig(); }})));
+  const letGo = () => { keys.clear(); if (me) me.down = me.ads = false; };
+  const spot = e => { const d = devicePixelRatio || 1; return [e.clientX * d - view3.width / 2, e.clientY * d - view3.height / 2]; };
+  view3.onpointerenter = e => { if (me && e.pointerType === 'mouse') { me.mouse = spot(e); me.off = me.mouse.map((v, i) => v - me.cam[i]); } };
+  view3.onpointermove = e => {
+    if (e.pointerType === 'mouse') { if (!me.mouse) view3.onpointerenter(e); me.mouse = spot(e); }
+    else if (me.drag) { const p = spot(e); me.cam = me.cam.map((v, i) => C.clamp(v + (p[i] - me.drag[i]) * 1.2, -view3.width / 2, view3.width / 2)); me.drag = p; }
+  };
+  view3.onpointerdown = e => { view3.focus(); if (e.pointerType !== 'mouse') { me.mouse = null; me.drag = spot(e); } else if (e.button === 2) me.ads = true; else if (e.button === 0) me.down = true; };
+  addEventListener('pointerup', e => { if (!me) return; me.drag = null; if (e.button === 2) me.ads = false; else me.down = false; }); addEventListener('pointercancel', () => { if (me) me.drag = null; });
+  big.oncontextmenu = e => e.preventDefault(); addEventListener('blur', letGo);
+  $$('#biggun button').forEach(b => b.onclick = () => { gun = b.dataset.gun; me.next = 0; drawBig(); });
+  $('#trymove').onclick = () => { me.move = !me.move; drawBig(); }; $('#tryfire').onclick = () => { me.fire = !me.fire; drawBig(); };
+  $('#far').append(...FAR.map(f => el('option', {value: f, textContent: f + ' m'}))); $('#far').onchange = e => { far = +e.target.value; me.men.forEach(b => { b.x = null; }); me.holes = []; me.x = 0; view3.focus(); };
+  $('#bigscenes').append(...SCENES.map(([name], i) => el('option', {value: i, textContent: name}))); $('#bigscenes').onchange = e => { scene = +e.target.value; view3.focus(); };
   $('#gameres').append(...RES.map(([name], i) => el('option', {value: i, textContent: name}))); $('#gameres').value = res;
-  $('#gameres').onchange = e => { res = +e.target.value; store.set({res}); drawBig(); };
-  $('#bigopen').onclick = openBig; $('#bigclose').onclick = closeBig;
-  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) drawBig(); else closeBig(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') closeBig(); }); addEventListener('resize', drawBig);
+  $('#gameres').onchange = e => { res = +e.target.value; store.set({res}); view3.focus(); };
+  $('#bigopen').onclick = () => openBig(); $('#bigclose').onclick = closeBig;
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) closeBig(); });
+  const KEY = {KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right'};
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeBig(); if (big.hidden || e.target.tagName === 'SELECT' || !KEY[e.code] || e.ctrlKey || e.metaKey || e.altKey) return; keys.add(KEY[e.code]); e.preventDefault(); });
+  addEventListener('keyup', e => { if (KEY[e.code]) keys.delete(KEY[e.code]); });
 
   let raf = 0;
-  const loop = t => { frame(t); raf = sim !== 'stand' && !still.matches && view !== 'library' ? requestAnimationFrame(loop) : 0; };
+  const loop = t => { frame(t); raf = sim !== 'stand' && !$('#stage').hidden ? requestAnimationFrame(loop) : 0; };
   const redraw = () => { if (!raf) loop(performance.now()); };
 
   function update() {
@@ -142,13 +229,13 @@
     const s = shown(), k = which();
     $('#code').textContent = C.encode(s);
     $$('#sim button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sim === sim));
-    $$('#scenes button').forEach((b, i) => b.setAttribute('aria-pressed', i === scene));
+    $('#scenes').textContent = 'Background: ' + SCENES[scene][0];
     $$('#aim button').forEach(b => b.setAttribute('aria-pressed', b.dataset.aim === aim));
     $('#aim').hidden = view !== 'test';
-    if (k === 'S') { const q = C.sniper(s), w = q.d ? C.round3(q.s * C.LOOK.sniperRadius * 2) : 0; $('#dims').replaceChildren('Dot: ', el('b', {textContent: `${w} pixels`}), ' wide'); }
-    else { const [w, h] = C.size(k === 'A' ? C.adsStyle(s) : s.P), z = C.size(C.defaults().P); $('#dims').replaceChildren('Size: ', el('b', {textContent: w ? `${w} × ${h} pixels` : 'nothing to see'}), el('span', {textContent: ` (the game's default is ${z[0]} × ${z[1]})`})); }
+    if (k === 'S') { const q = C.sniper(s), w = q.d ? C.round3(q.s * C.LOOK.sniperRadius * 2) : 0; $('#dims').textContent = `Dot: ${w} pixels wide`; }
+    else { const [w, h] = C.size(k === 'A' ? C.adsStyle(s) : s.P), z = C.size(C.defaults().P); $('#dims').textContent = w ? `${w} × ${h} pixels` : 'Nothing to see'; $('#dims').title = `The game's default is ${z[0]} × ${z[1]}`; }
     $('#stagehint').textContent = sim !== 'stand' ? 'Shows which lines move. How far they move is close, not exact.'
-      : k === 'A' && !C.ownAds(s) ? 'Aim Down Sights uses the Primary crosshair.' : 'Real size on the left, zoomed in on the right.';
+      : k === 'A' && !C.ownAds(s) ? 'Aim Down Sights uses the Primary crosshair.' : '';
     refreshers.forEach(f => f()); redraw();
   }
 
@@ -298,16 +385,128 @@
     put(b); const top = document.createElement('canvas'); top.width = top.height = N; put(top.getContext('2d')); o.globalAlpha = $('#mix').value / 100; o.drawImage(top, 0, 0);
   }
 
+  // ---- Pictures of crosshairs: they play when the lines react to moving or shooting, and stand still when nothing does ----
+  const reacts = s => { const on = (flag, much) => ['0', '1'].some(n => s[n + 'b'] && s[n + 't'] && s[n + 'a'] && (s[n + 'l'] || (s[n + 'g'] && s[n + 'v'])) && s[n + flag] && s[n + much] > 0); return {move: on('m', 's'), fire: on('f', 'e')}; };
+  const wide = (s, m, f) => C.paint(s, m, f).reduce((r, o) => Math.max(r, -o.x, -o.y, o.x + o.w, o.y + o.h), 1);
+  /** What a picture shows at time t: how far the lines are out, and how the view shifts. */
+  function play(r, t) {
+    const parts = [['rest', 700], ...(r.move ? [['move', 1700], ['rest', 500]] : []), ...(r.fire ? [['fire', 1900], ['rest', 300]] : [])], long = parts.reduce((a, p) => a + p[1], 0);
+    t %= long; let i = 0; while (t >= parts[i][1]) t -= parts[i++][1];
+    if (parts[i][0] === 'move') { const p = t / 1700; return {now: 'move', m: C.clamp(1.8 * Math.sin(Math.PI * p), 0, 1), f: 0, x: Math.round(14 * Math.sin(2 * Math.PI * p)), y: 0}; }
+    if (parts[i][0] === 'fire') { const shots = Math.min(7, Math.floor(t / 190) + 1), up = shots / 7, over = t > 1330 ? 1 - (t - 1330) / 570 : 1, since = t - (shots - 1) * 190; return {now: 'fire', m: 0, f: up * over, x: 0, y: t < 1330 ? Math.round(5 * Math.exp(-since / 60)) : 0, since: t < 1330 ? since : 999, shot: shots}; }
+    return {now: '', m: 0, f: 0, x: 0, y: 0};
+  }
+  let moving = [], movingRaf = 0, paused = !!(saved && saved.paused);            // they play until someone presses Pause
+  function picture(s, w, h, zooms) {
+    const cv = el('canvas', {width: w, height: h}), r = reacts(s), most = Math.max(C.reach(s), r.move ? wide(s, 1, 0) : 0, r.fire ? wide(s, 0, 1) : 0);
+    const px = zooms.find(v => v * most < h / 2 - 4) || zooms[zooms.length - 1], u = h / 168, back = document.createElement('canvas'); back.width = w + 40; back.height = h + 20;
+    room(back.getContext('2d'), w + 40, h + 20, {...SCENES[view === 'library' ? 0 : scene][1], line: r.move ? '#0002' : '#0000', plain: true});
+    const tag = el('i', {className: 'tag'}), names = {'': r.move || r.fire ? 'Standing' : 'Static', move: 'Moving', fire: 'Shooting'};
+    const paint = p => {
+      const g = cv.getContext('2d'); g.drawImage(back, p.x - 20, p.y - 10);
+      if (p.now === 'fire' && p.since < 130) {                       // a bullet line from the gun to the middle, and a flash at the gun
+        bullet(g, [w * .86, h * 1.02], [w / 2 + (p.shot * 37 % 13 - 6) * u, h / 2 - p.f * 16 * u], p.since / 130, u, p.shot);
+      }
+      if (p.now === 'move') {                                        // arrows that point where the player walks
+        const dir = p.x - (cv.last || 0); if (dir) cv.dir = dir > 0 ? -1 : 1; cv.last = p.x; const d = cv.dir || 1; g.strokeStyle = '#fff'; g.lineWidth = 4 * u; g.lineCap = 'butt';
+        for (let i = 0; i < 3; i++) { const x = w / 2 + d * (w * .33 + i * 11 * u), y = h / 2; g.globalAlpha = .4 + .3 * i; g.beginPath(); g.moveTo(x - d * 5 * u, y - 9 * u); g.lineTo(x + d * 4 * u, y); g.lineTo(x - d * 5 * u, y + 9 * u); g.stroke(); } g.globalAlpha = 1;
+      }
+      C.draw(g, s, w / 2, h / 2, px, p.m, p.f);
+      if (tag.textContent !== names[p.now]) { tag.textContent = names[p.now]; tag.className = 'tag ' + p.now; }
+    };
+    paint({x: 0, y: 0, m: 0, f: 0, now: ''}); if (r.move || r.fire) moving.push({cv, r, paint, from: performance.now()});
+    return [cv, tag];
+  }
+  function playAll(t) {
+    moving = moving.filter(x => x.cv.isConnected);
+    if (!moving.length || paused || !big.hidden || (view !== 'random' && view !== 'library')) { movingRaf = 0; return; }
+    for (const x of moving) { const b = x.cv.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) x.paint(play(x.r, Math.max(0, t - x.from))); }
+    movingRaf = requestAnimationFrame(playAll);
+  }
+  const startPlaying = () => { $$('.pause').forEach(b => { b.textContent = paused ? 'Play pictures' : 'Pause pictures'; }); if (!movingRaf) movingRaf = requestAnimationFrame(playAll); };
+  $$('.pause').forEach(b => b.onclick = () => { paused = !paused; store.set({paused}); if (paused) moving.forEach(x => x.paint({x: 0, y: 0, m: 0, f: 0, now: ''})); startPlaying(); });
+
+  // ---- Randomizer ----
+  let rules = Randomizer.clean(saved && saved.rules), more = false;
+  function roll() {
+    const before = rolled(), list = [], seen = new Set(); let exact = true;
+    for (let i = 0; i < 60 && list.length < 12; i++) {
+      const r = Randomizer.roll(rules, before); if (!r) break;
+      const code = C.encode(r.state); if (seen.has(code) && i < 40) continue;
+      seen.add(code); list.push(r.state); exact = exact && r.exact;
+    }
+    const dotOnly = !rules.inner && !rules.outer, spreads = rules.move === 2 || rules.fire === 2;
+    $('#rollnote').textContent = !list.length ? 'Turn on a dot or lines first.'
+      : !exact ? 'Nothing fits all your rules at once, so these are the closest sizes.'
+      : dotOnly && spreads ? 'Only lines can spread. Turn on inner or outer lines.' : '';
+    if (!list.length) return;
+    rolls.push({list, pick: 0}); if (rolls.length > 50) rolls.shift();
+    drawPicks(true);
+  }
+  function drawPicks(fresh) {
+    const r = rolls[rolls.length - 1];
+    $('#picks').replaceChildren(...r.list.map((s, i) => {
+      const [w, h] = C.size(s.P), does = reacts(s.P);
+      const b = el('button', {type: 'button', className: 'pick' + (fresh && !still.matches ? ' fresh' : ''), onclick() { r.pick = i; drawChosen(); }}, ...picture(s.P, 240, 168, [5, 4, 3, 2]));
+      b.setAttribute('aria-label', `Crosshair ${i + 1}, ${s.P.c === 8 ? '#' + C.color(s.P).hex : C.COLORS[s.P.c][0].toLowerCase()}, ${w} by ${h} pixels${does.move ? ', spreads when you move' : ''}${does.fire ? ', spreads when you shoot' : ''}`); b.style.animationDelay = i * 25 + 'ms'; return b;
+    }));
+    drawChosen();
+  }
+  /** The big picture of the crosshair that is picked, with its code. */
+  function drawChosen() {
+    const r = rolls[rolls.length - 1], s = r.list[r.pick], tabs = [['P', 'Primary'], ...(C.ownAds(s) ? [['A', 'Aim Down Sights']] : []), ...(s.G.s ? [['S', 'Sniper']] : [])];
+    if (!tabs.some(t => t[0] === aim)) aim = 'P';
+    $$('#picks button').forEach((b, i) => b.setAttribute('aria-pressed', i === r.pick)); $('#rollback').disabled = rolls.length < 2;
+    $('#bigaim').hidden = tabs.length < 2;
+    $('#bigaim').replaceChildren(...tabs.map(([k, name]) => { const b = el('button', {type: 'button', textContent: name, onclick() { aim = k; drawChosen(); }}); b.setAttribute('aria-pressed', aim === k); return b; }));
+    if (aim === 'S') {
+      const cv = el('canvas', {width: 600, height: 400}), g = cv.getContext('2d'); room(g, 600, 400, {...SCENES[scene][1], line: '#0000', plain: true}); target(g, 'S', 300, 200, 3, [0, 0], 600, 400, 186);
+      $('#bigpic').replaceChildren(cv); $('#bigsize').textContent = `Dot: ${C.round3(s.S.s * C.LOOK.sniperRadius * 2)} pixels wide`;
+    } else { const style = aim === 'A' ? C.adsStyle(s) : s.P, [w, h] = C.size(style); $('#bigpic').replaceChildren(...picture(style, 600, 400, [12, 10, 8, 6, 5, 4, 3])); $('#bigsize').textContent = `${w} × ${h} pixels`; }
+    $('#rcode').textContent = C.encode(s); startPlaying();
+  }
+  function drawRules() {
+    const change = () => { store.set({rules}); drawRules(); roll(); };
+    const press = (b, on) => { b.setAttribute('aria-pressed', !!on); return b; };
+    const group = (name, cls, kids) => { const d = el('div', {className: cls}, ...kids); d.setAttribute('role', 'group'); d.setAttribute('aria-label', name); return d; };
+    const seg = (name, items) => group(name, 'seg', items.map(([text, on, act]) => press(el('button', {type: 'button', textContent: text, onclick: act}), on)));
+    const row = (name, control) => el('div', {className: 'rule'}, el('div', {className: 'what', textContent: name}), control);
+    // one of three: never, sometimes, always
+    const often = (key, name, words) => row(name, seg(name, words.map((t, i) => [t, rules[key] === i, () => { rules[key] = i; change(); }])));
+    // any number of these; at least one
+    const several = (key, name, names) => row(name, group(name, 'chips', Object.entries(names).map(([k, t]) => press(el('button', {type: 'button', textContent: t, onclick() { const l = rules[key].includes(k) ? rules[key].filter(x => x !== k) : [...rules[key], k]; if (!l.length) return toast('Leave at least one on.'); rules[key] = l; change(); }}), rules[key].includes(k)))));
+    const either = (key, name, a, b) => row(name, seg(name, [[a, !rules[key], () => { rules[key] = 0; change(); }], [b, rules[key], () => { rules[key] = 1; change(); }]]));
+    const parts = {dot: 'Dot', inner: 'Inner lines', outer: 'Outer lines', outline: 'Black outline'};
+    const usePart = group('Parts', 'chips', Object.entries(parts).map(([k, t]) => press(el('button', {type: 'button', textContent: t, onclick() { rules[k] = rules[k] ? 0 : 1; change(); }}), rules[k])));
+    const flip = (l, custom) => { if (!l.length && !custom) return toast('Leave at least one color on.'); rules.colors = l; rules.custom = custom; change(); };
+    const colors = group('Colors', 'colors', [...C.COLORS.map(([name, hex], i) => { const b = press(el('button', {type: 'button', title: name, onclick() { flip(rules.colors.includes(i) ? rules.colors.filter(x => x !== i) : [...rules.colors, i].sort(), rules.custom); }}), rules.colors.includes(i)); b.style.background = '#' + hex; b.setAttribute('aria-label', name); return b; }),
+      press(el('button', {type: 'button', className: 'custom', textContent: 'Any other', onclick() { flip(rules.colors, rules.custom ? 0 : 1); }}), rules.custom)]);
+    const keep = group('Keep from the picked crosshair', 'chips', Object.entries({color: 'Color', ...parts}).map(([k, t]) => press(el('button', {type: 'button', textContent: t, onclick() { rules.keep = rules.keep.includes(k) ? rules.keep.filter(x => x !== k) : [...rules.keep, k]; store.set({rules}); drawRules(); }}), rules.keep.includes(k))));
+    const how = ['Never', 'Sometimes', 'Always'], spread = ['Stays still', 'Either', 'Spreads'];
+    const box = $('#rules'), focus = box.contains(document.activeElement) ? [...box.querySelectorAll('button, summary')].indexOf(document.activeElement) : -1;
+    const extra = el('details', {open: more, ontoggle() { more = extra.open; }}, el('summary', {textContent: 'More options'}),
+      el('div', {className: 'cols'}, row('Keep from the one I picked', keep), several('thick', 'Thickness', {thin: 'Thin', normal: 'Normal', thick: 'Thick'}), several('gap', 'Gap in the middle', {closed: 'Closed', small: 'Small', wide: 'Wide'}),
+        often('dot', 'Dot', how), often('inner', 'Inner lines', how), often('outer', 'Outer lines', how), often('outline', 'Black outline', how), often('uneven', 'Uneven lines', how),
+        either('see', 'See-through', 'Never', 'Sometimes'), either('ads', 'Aim Down Sights', 'Same crosshair', 'Its own'), either('sniper', 'Sniper dot', "Game's default", 'Random')),
+      el('button', {type: 'button', textContent: 'Reset my rules', onclick() { rules = Randomizer.clean(null); change(); }}));
+    box.replaceChildren(el('h2', {textContent: 'Your rules'}), el('div', {className: 'cols'}, row('Parts', usePart), several('size', 'Size', {small: 'Small', medium: 'Medium', big: 'Big'}), often('move', 'When you move', spread), often('fire', 'When you shoot', spread), row('Colors', colors)), extra);
+    if (focus >= 0) { const b = box.querySelectorAll('button, summary')[focus]; if (b) b.focus({preventScroll: true}); }
+  }
+  $('#roll').onclick = roll;
+  $('#rollback').onclick = () => { if (rolls.length < 2) return; rolls.pop(); $('#rollnote').textContent = ''; drawPicks(); };
+  $('#rollsave').onclick = () => { const c = C.encode(rolled()); history.replaceState(null, '', '#create'); tab = 'P'; show('create'); add('Random', c); scrollTo(0, 0); };
+  $('#rcopy').onclick = () => copy($('#rcode').textContent, 'Code'); $('#bigopen2').onclick = () => openBig();
+  addEventListener('keydown', e => { if (view === 'random' && big.hidden && !$('#ask').open && (e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); roll(); } });
+
   // ---- Library ----
   let kind = 'All';
   function library() {
     const kinds = ['All', ...new Set(LIBRARY.map(x => x[0]))];
     $('#filter').replaceChildren(...kinds.map(k => { const b = el('button', {type: 'button', textContent: k, onclick() { kind = k; library(); }}); b.setAttribute('aria-pressed', k === kind); return b; }));
     $('#cards').replaceChildren(...LIBRARY.filter(x => kind === 'All' || x[0] === kind).map(([, name, code]) => {
-      const cv = el('canvas', {width: 288, height: 192}), g = cv.getContext('2d'), s = C.decode(code).state.P, px = [6, 5, 4, 3, 2].find(v => v * C.reach(s) < 86) || 1;
-      room(g, 288, 192, {...SCENES[0][1], line: '#0000', plain: true}); C.draw(g, s, 144, 96, px); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name);
-      return el('article', {className: 'card'}, cv, el('h3', {textContent: name}), el('div', {}, el('button', {type: 'button', textContent: 'Copy code', onclick: () => copy(code, name)}), el('button', {type: 'button', textContent: 'Open', onclick() { history.replaceState(null, '', '#create'); tab = 'P'; show('create'); add(name, code); scrollTo(0, 0); }})));
-    }));
+      const [cv, tag] = picture(C.decode(code).state.P, 288, 192, [6, 5, 4, 3, 2]); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', name);
+      return el('article', {className: 'card'}, el('div', {className: 'shot'}, cv, tag), el('h3', {textContent: name}), el('div', {}, el('button', {type: 'button', textContent: 'Copy', onclick: () => copy(code, name)}), el('button', {type: 'button', textContent: 'Test', onclick: () => openBig(C.decode(code).state)}), el('button', {type: 'button', textContent: 'Open', onclick() { history.replaceState(null, '', '#create'); tab = 'P'; show('create'); add(name, code); scrollTo(0, 0); }})));
+    })); startPlaying();
   }
 
   // ---- Page ----
@@ -321,14 +520,14 @@
     toast(ok ? `${what} copied` : "Your browser blocked copying. Select the code and press Ctrl+C.");
   }
   function show(v) {
-    view = v; document.body.dataset.view = v; $$('.view').forEach(x => x.hidden = x.id !== 'page-' + v); $('#stage').hidden = v === 'library';
+    view = v; document.body.dataset.view = v; $$('.view').forEach(x => x.hidden = x.id !== 'page-' + v); $('#stage').hidden = v === 'library' || v === 'random';
     $$('nav button').forEach(b => b.dataset.view === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    if (v === 'library') library(); else if (v === 'test') { bg = []; readTest(); } else { bg = []; build(); }
+    if (v === 'library') library(); else if (v === 'test') { bg = []; readTest(); } else if (v === 'random') { refreshers = []; aim = 'P'; if (!rolls.length) roll(); else drawPicks(); drawRules(); } else { bg = []; build(); }
   }
   function fromLink() {
     const h = location.hash.slice(1);
     if (h.startsWith('c=')) { let c = h.slice(2); try { c = decodeURIComponent(c); } catch { /* use it as it is */ } $('#incode').value = c; show('test'); scrollTo(0, 0); }
-    else show(['create', 'test', 'library'].includes(h) ? h : 'create');
+    else show(['create', 'random', 'test', 'library'].includes(h) ? h : 'create');
   }
 
   $$('nav button').forEach(b => b.onclick = () => { history.replaceState(null, '', '#' + b.dataset.view); show(b.dataset.view); scrollTo(0, 0); });
@@ -346,7 +545,7 @@
     const r = strip.getBoundingClientRect(), k = PANES[C.clamp(Math.floor((e.clientX - r.left) / r.width * 3), 0, 2)][0];
     if (view === 'test') { aim = k; update(); compare(); } else { tab = k; build(); }
   };
-  $('#scenes').append(...SCENES.map(([name], i) => el('button', {type: 'button', textContent: name, onclick() { scene = i; bg = []; update(); }})));
+  $('#scenes').onclick = () => { scene = (scene + 1) % SCENES.length; bg = []; update(); };
   $('#incode').oninput = readTest;
   $('#tocreator').onclick = () => { if (!tested) return; const c = C.encode(tested); history.replaceState(null, '', '#create'); tab = 'P'; show('create'); add('Imported', c); scrollTo(0, 0); };
   $('#shot').onchange = e => { loadShot(e.target.files[0]); e.target.value = ''; };
@@ -359,6 +558,6 @@
   addEventListener('dragleave', () => box.classList.remove('drop'));
   addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drop'); if (view === 'test' && e.dataTransfer.files[0]) loadShot(e.dataTransfer.files[0]); });
   addEventListener('hashchange', fromLink);
-  new ResizeObserver(() => { bg = []; redraw(); }).observe($('#stage'));
+  new ResizeObserver(() => { document.body.style.setProperty('--stage', $('#stage').offsetHeight + 'px'); bg = []; redraw(); }).observe($('#stage'));
   fromLink();
 })();
