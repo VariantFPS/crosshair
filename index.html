@@ -1,11 +1,13 @@
 <!doctype html>
+<!-- Made by Variant. Valorant Crosshair Editor By Variant. https://www.youtube.com/@VariantFPS -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Variant's Crosshairs</title>
+<title>Aimprint: Valorant Crosshair Editor</title>
 <meta name="description" content="Build a VALORANT crosshair or roll a random one, see its real size and copy the code into the game.">
-<meta property="og:title" content="Variant's Crosshairs">
+<meta name="author" content="Variant, https://www.youtube.com/@VariantFPS">
+<meta property="og:title" content="Aimprint: Valorant Crosshair Editor">
 <meta property="og:description" content="Build a VALORANT crosshair or roll a random one, see its real size and copy the code into the game.">
 <meta property="og:url" content="https://variantfps.github.io/crosshair/">
 <meta property="og:image" content="https://variantfps.github.io/crosshair/card.jpg">
@@ -13,23 +15,84 @@
 <meta property="og:image:height" content="560">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#D6182A">
-<link rel="icon" href="logo.jpg">
-<link rel="stylesheet" href="style.css">
-<link rel="preload" as="image" href="wall.webp">
+<link rel="icon" href="logo.jpg?v=20270103d">
+<link rel="stylesheet" href="style.css?v=20270103d">
 </head>
 <body>
 <canvas id="wall" aria-hidden="true"></canvas>
 <header class="top">
-  <a class="brand" href="#create"><img src="logo.jpg" alt="" width="44" height="44"><span>Variant's <b>Crosshairs</b></span></a>
+  <div class="mark">
+    <a class="brand" href="#random"><img src="logo-soft.webp" alt="" width="72" height="72"><span><span translate="no">Aim<b>print</b></span><small translate="no">Valorant Crosshair Editor By Variant</small></span></a>
+    <div class="links">
+        <a class="channel" href="https://www.youtube.com/@VariantFPS" target="_blank" rel="noopener" aria-label="@VariantFPS on YouTube, opens in a new tab"><span translate="no">@VariantFPS</span></a>
+        <a class="discord" href="https://discord.gg/pStAm53Tu8" target="_blank" rel="noopener" aria-label="My Discord server, Variant's Family, opens in a new tab"><span translate="no">Discord</span></a>
+    </div>
+  </div>
   <nav aria-label="Pages">
-    <button data-view="create">Create</button>
-    <button data-view="random">Random</button>
-    <button data-view="test">Test a code</button>
-    <button data-view="library">Crosshairs</button>
+    <button data-view="random"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm2.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg><span>Random</span></button>
+    <button data-view="create"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h9M18 7h3M15 3.500v7M3 17h3M12 17h9M9 13.500v7"/></svg><span>Create</span></button>
+    <button data-view="library"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span><i class="long">Crosshair ideas</i><i class="short">Ideas</i></span></button>
+    <button data-view="test"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.500 6.500 3 12l5.500 5.500M15.500 6.500 21 12l-5.500 5.500"/></svg><span>Check a code</span></button>
   </nav>
 </header>
 
 <main>
+  <section id="page-random" class="view">
+    <div class="head">
+      <div id="randomhead"><h1>Random crosshairs</h1><p class="lead">Roll until you like one, then copy its code.</p></div>
+      <div class="rollbar"><button id="rollback">Last Page</button><button id="rollnext" disabled>Next Page</button><button class="main" id="roll" title="Or press R"><svg class="sign" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm2.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>Randomize</button></div>
+    </div>
+    <div class="sheet">
+      <form id="wish">
+        <label for="wishtext">Make me</label>
+        <input type="text" id="wishtext" maxlength="90" autocomplete="off" placeholder="skull, green dot, cat + crown">
+        <button>Make it</button>
+        <label class="file">Use a picture<input type="file" id="wishpic" accept="image/*"></label>
+        <div class="react"><span id="reactname">Expressions</span><div class="seg" id="react" role="group" aria-labelledby="reactname"><button type="button" data-react="off">Off</button><button type="button" data-react="move">When I move</button><button type="button" data-react="fire">When I shoot</button><button type="button" data-react="both">Both</button></div><small id="reactnote"></small></div>
+        <div class="react" id="displays"><label for="display">Display</label><select id="display"></select><small id="displaynote"></small></div>
+      </form>
+      <div class="lab">
+        <div class="chosen">
+          <div class="look">
+            <div id="bigpic" class="shot"></div>
+            <div class="seg" id="bigaim" role="group" aria-label="Which crosshair"></div>
+            <div class="take"><button class="main" id="rcopy"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1V7a2 2 0 0 0-2-2H6V4a2 2 0 0 1 2-2ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/></svg>Copy code</button><code id="rcode"></code><p class="howto">Then in VALORANT: <b>Settings &gt; Crosshair &gt; Import Profile Code</b></p></div>
+            <div class="line sizes"><canvas id="real" role="img" aria-label="The crosshair at its real size"></canvas><p><span id="bigsize"></span><small id="realnote">Real size in the game</small></p></div>
+          </div>
+          <div class="tune">
+            <div class="fx" id="tint" data-fx="color" role="group" aria-label="Color of this crosshair"><span title="Nothing else changes">Color</span><input type="color"><select aria-label="Color"></select><input type="text" class="num"></div>
+            <div class="fx" id="resize" data-fx="size" role="group" aria-label="Size of this crosshair"><span title="The same crosshair, smaller or bigger">Size</span><button type="button" id="smaller" aria-label="Smaller">−</button><output id="madepx"></output><button type="button" id="bigger" aria-label="Bigger">+</button><button type="button" class="fxoff" id="madesize" aria-label="Reset the size">Reset</button></div>
+            <div id="fx" hidden><div class="fx" data-fx="gap" role="group" aria-label="Gap in the middle"><span title="How far the lines start from the middle. Nothing else changes">Gap</span><button type="button" aria-label="Smaller gap">−</button><output></output><button type="button" aria-label="Wider gap">+</button><button type="button" class="fxoff" aria-label="Reset the gap">Reset</button></div><div class="fx" data-fx="top" role="group" aria-label="T shape"><span title="The top line goes away while you shoot. In the game: Fade Crosshair With Firing Error">T shape</span><output>Off</output><button type="button" class="fxoff">Turn on</button></div><div class="fx" data-fx="move" role="group" aria-label="Moving effect"><span title="What the crosshair does when you move">Moving</span><button type="button" aria-label="Moving effect weaker">−</button><output>Off</output><button type="button" aria-label="Moving effect stronger">+</button><button type="button" class="fxoff">Remove</button></div><div class="fx" data-fx="fire" role="group" aria-label="Shooting effect"><span title="What the crosshair does when you shoot">Shooting</span><button type="button" aria-label="Shooting effect weaker">−</button><output>Off</output><button type="button" aria-label="Shooting effect stronger">+</button><button type="button" class="fxoff">Remove</button></div><button type="button" id="swap" title="What it does when you move and what it does when you shoot change places" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>Swap moving and shooting</button></div>
+            <div class="line three"><button id="bigopen2">Test crosshair</button><button id="morelike">More like this</button><button id="rollsave">Edit</button><button class="savepic">Save as PNG</button><button id="rlink" title="A link that opens this page with exactly this crosshair">Copy link</button></div>
+          </div>
+        </div>
+        <div class="choices">
+          <p id="wishnote" role="status" hidden></p>
+          <p id="rollnote" role="status"></p>
+          <div id="picks" role="group" aria-label="Pick a crosshair"></div><div class="line under-pics"><button id="rollmore"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm2.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>Randomize</button><button class="pause"></button><p class="hint">Same zoom in every picture, with an enemy 20 m away for scale.</p></div><p id="taste" class="hint" hidden></p>
+        </div>
+      </div>
+    </div>
+    <div class="sheet" id="rules"></div>
+  </section>
+
+  <section id="page-create" class="view">
+    <div class="head">
+      <div><h1>Create your own</h1><p class="lead">Change a setting and watch the preview.</p></div>
+      <div class="profile">
+        <label for="profiles">Crosshair Profile</label>
+        <select id="profiles"></select>
+        <button data-do="import">Import code</button>
+        <details class="menu"><summary>More</summary><div>
+          <button data-do="copy">Duplicate</button>
+          <button data-do="rename">Rename</button>
+          <button data-do="reset">Reset</button>
+          <button data-do="delete">Delete</button>
+        </div></details>
+      </div>
+    </div>
+    <div class="work">
+      <div class="slot" id="slot-create">
   <section class="stage" id="stage" aria-label="Preview">
     <div class="screens">
       <canvas id="strip" role="img" aria-label="Your crosshair at its real size: Primary, Aim Down Sights and Sniper Scope"></canvas>
@@ -43,73 +106,68 @@
         <button data-aim="P">Primary</button><button data-aim="A">Aim Down Sights</button><button data-aim="S">Sniper Scope</button>
       </div>
       <p id="dims"></p>
-      <div class="right"><button id="scenes"></button><button id="bigopen">Test crosshair</button></div>
+      <div class="right"><button id="scenes"></button><button id="bigopen">Test crosshair</button><button id="likethis">More like this</button><button class="savepic">Save as PNG</button></div>
       <p class="hint" id="stagehint"></p>
     </div>
     <div class="codebar">
       <code id="code"></code>
-      <button class="main" id="copy">Copy code</button>
+      <button class="main" id="copy"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1V7a2 2 0 0 0-2-2H6V4a2 2 0 0 1 2-2ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/></svg>Copy code</button>
       <button id="link">Copy link</button>
     </div>
+    <p class="howto">Then in VALORANT: <b>Settings &gt; Crosshair &gt; Import Profile Code</b></p>
   </section>
-
-  <section id="page-create" class="view">
-    <div class="profile">
-      <label for="profiles">Crosshair Profile</label>
-      <select id="profiles"></select>
-      <div class="tools">
-        <button data-do="import">Import code</button>
-        <button data-do="copy">Duplicate</button>
-        <button data-do="rename">Rename</button>
-        <button data-do="reset">Reset</button>
-        <button data-do="delete">Delete</button>
+      </div>
+      <div class="sheet">
+        <div class="tabs" role="tablist" aria-label="Crosshair settings">
+          <button role="tab" data-tab="G">General</button>
+          <button role="tab" data-tab="P">Primary</button>
+          <button role="tab" data-tab="A">Aim Down Sights</button>
+          <button role="tab" data-tab="S">Sniper Scope</button>
+        </div>
+        <div id="panel" role="tabpanel"></div>
       </div>
     </div>
-    <div class="tabs" role="tablist" aria-label="Crosshair settings">
-      <button role="tab" data-tab="G">General</button>
-      <button role="tab" data-tab="P">Primary</button>
-      <button role="tab" data-tab="A">Aim Down Sights</button>
-      <button role="tab" data-tab="S">Sniper Scope</button>
-    </div>
-    <div id="panel" role="tabpanel"></div>
   </section>
 
-  <section id="page-random" class="view">
-    <div class="head">
-      <div><h1>Randomizer</h1><p class="lead">Roll, pick one you like, copy the code.</p></div>
-      <div class="rollbar"><button id="rollback">Go back</button><button class="main" id="roll"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm2.5 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-4.500 4.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>New crosshairs</button></div>
-    </div>
-    <p id="rollnote" role="status"></p>
-    <div class="lab">
-      <div class="chosen">
-        <div id="bigpic" class="shot"></div>
-        <div class="seg" id="bigaim" role="group" aria-label="Which crosshair"></div>
-        <div class="line"><p id="bigsize"></p><button id="rollsave">Edit</button></div>
-        <code id="rcode"></code>
-        <div class="line"><button class="main" id="rcopy">Copy code</button><button id="bigopen2">Test crosshair</button></div>
+  <section id="page-library" class="view">
+    <div class="head"><div><h1>Crosshair ideas</h1><p class="lead">Copy one as it is, or press “More like this” and Random makes others like it.</p></div></div>
+    <div class="sheet">
+      <div class="siftbar">
+        <div class="sift"><b>Reaction</b><div class="seg" id="acts" role="group" aria-label="Reaction"></div><b>Style</b><div class="seg" id="filter" role="group" aria-label="Style"></div></div>
+        <div class="line"><p id="ideas" role="status"></p><button class="pause"></button></div>
       </div>
-      <div><div id="picks" role="group" aria-label="Pick a crosshair"></div><button class="pause"></button></div>
+      <div class="shelf">
+        <div class="one" id="one">
+          <div id="onepic" class="shot"></div>
+          <div class="onename"><h2 id="onename"></h2><p class="hint" id="onewhat"></p></div>
+          <button class="main" id="onecopy"><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-1V7a2 2 0 0 0-2-2H6V4a2 2 0 0 1 2-2ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/></svg>Copy code</button><code id="onecode"></code><p class="howto">Then in VALORANT: <b>Settings &gt; Crosshair &gt; Import Profile Code</b></p>
+          <div class="onedo"><button id="onetest">Test crosshair</button><button id="onelike">More like this</button><button id="oneedit">Edit</button><button id="onesave">Save as PNG</button><button id="onelink" title="A link that opens this page with exactly this crosshair">Copy link</button></div>
+        </div>
+        <div id="cards"></div>
+      </div>
+      <p class="hint">Pro codes as published by <a href="https://prosettings.net/blog/best-valorant-crosshair/" rel="noopener">ProSettings.net</a>. Players change their crosshair often, so theirs may be different now.</p>
     </div>
-    <div id="rules"></div>
   </section>
 
   <section id="page-test" class="view">
-    <h1>Test a code</h1>
-    <p class="lead">Paste a crosshair code from a video, a friend or the game. You'll see exactly what it sets.</p>
-    <div class="paste">
-      <textarea id="incode" rows="2" spellcheck="false" autocomplete="off" aria-label="Crosshair code" placeholder="0;P;c;5;h;0;f;0;0l;4;0o;2;0a;1;0f;0;1b;0"></textarea>
-      <button class="main" id="tocreator">Open in Create</button>
-    </div>
-    <div id="verdict" role="status"></div>
-
-    <h2>Compare it with a video</h2>
+    <div class="head"><div><h1>Check a code</h1><p class="lead">Paste a crosshair code from a video, a friend or the game to see what it looks like.</p></div></div>
+    <div class="sheet">
+      <div class="paste">
+        <textarea id="incode" rows="2" spellcheck="false" autocomplete="off" aria-label="Crosshair code" placeholder="Paste the code here"></textarea>
+        <button class="main" id="tocreator">Edit it in Create</button>
+      </div>
+      <div id="verdict" role="status"></div>
+      <div id="noverdict"><p>No code at hand? Press one of these.</p><div id="tries"></div></div>
+      <div class="slot" id="slot-test"></div>
+      <div id="sets" hidden><h2>What the code sets</h2><div id="table"></div></div>
+      <details id="video"><summary>Compare it with a video</summary>
     <p>Pause the video in full screen at its best quality, take a screenshot, then press <kbd>Ctrl</kbd>+<kbd>V</kbd> here. The picture stays on your device.</p>
     <div class="check">
       <div class="checktools">
         <label class="file">Choose a screenshot<input type="file" id="shot" accept="image/*"></label>
         <label>The player's game resolution
           <select id="res"><option value="1080">1080p (most common)</option><option value="1440">1440p</option><option value="2160">4K</option><option value="1024">1280 × 1024</option><option value="960">1280 × 960</option><option value="720">720p</option></select></label>
-        <label>Size <output id="sizeout">100%</output><input type="range" id="size" min="50" max="200" value="100"></label>
+        <label><span>Size <output id="sizeout">100%</output></span><input type="range" id="size" min="50" max="200" value="100"></label>
         <div class="nudge" role="group" aria-label="Move the middle">
           <button data-n="-1,0" aria-label="Left">←</button><button data-n="0,-1" aria-label="Up">↑</button><button data-n="0,1" aria-label="Down">↓</button><button data-n="1,0" aria-label="Right">→</button>
         </div>
@@ -122,21 +180,13 @@
       </div>
       <p class="empty" id="noshot">No screenshot yet. Paste one, drop it here or choose a file.</p>
     </div>
-
-    <h2>What the code sets</h2>
-    <div id="table"></div>
-  </section>
-
-  <section id="page-library" class="view">
-    <h1>Crosshairs</h1>
-    <p class="lead">Copy one as it is, or open it in Create and change it.</p>
-    <div class="line"><div class="seg" id="filter" role="group" aria-label="Kind"></div><button class="pause"></button></div>
-    <div id="cards"></div>
-    <p class="hint">Pro codes as published by <a href="https://prosettings.net/blog/best-valorant-crosshair/" rel="noopener">ProSettings.net</a>. Players change their crosshair often, so theirs may be different now.</p>
+      </details>
+    </div>
   </section>
 </main>
 
 <footer>
+  <p class="by" translate="no">Made by Variant</p>
   <p><b>In VALORANT:</b> Settings &gt; Crosshair &gt; Import Profile Code, then paste the code.</p>
   <p>Fan-made. Not made or endorsed by Riot Games. VALORANT is a trademark of Riot Games, Inc.</p>
 </footer>
@@ -156,11 +206,19 @@
 </div>
 <dialog id="ask"><form method="dialog"><h2></h2><p></p><textarea rows="3" spellcheck="false"></textarea><input type="text" maxlength="40"><p class="err" role="alert"></p><div class="row"><button value="no" formnovalidate>Cancel</button><button value="yes" class="main"></button></div></form></dialog>
 <div id="toast" role="status"></div>
-<script src="core.js"></script>
-<script src="library.js"></script>
-<script src="random.js"></script>
-<script src="app.js"></script>
-<script src="facets.js"></script>
-<script src="wall.js"></script>
+<script>/* A file that didn't come through: the page loads once more by itself, only once. */ addEventListener('error', e => { const t = e.target; if (!t || t.tagName !== 'SCRIPT' || !t.src) return; try { if (sessionStorage.getItem('variant-again')) return; sessionStorage.setItem('variant-again', '1'); } catch { return; } location.reload(); }, true); addEventListener('load', () => { try { if (window.Crosshair && window.Invent) sessionStorage.removeItem('variant-again'); } catch { /* storage is off */ } });</script>
+<script src="core.js?v=20270103d"></script>
+<script src="library.js?v=20270103d"></script>
+<script src="random.js?v=20270103d"></script>
+<script src="words.js?v=20270103d"></script>
+<script src="icons.js?v=20270103d"></script>
+<script src="likeness.js?v=20270103d"></script>
+<script src="dreams.js?v=20270103d"></script>
+<script src="invent.js?v=20270103d"></script>
+<script src="gif.js?v=20270103d"></script>
+<script src="app.js?v=20270103d"></script>
+<script src="facets.js?v=20270103d"></script>
+<script src="wall.js?v=20270103d"></script>
+<script src="channel.js?v=20270103d"></script>
 </body>
 </html>
